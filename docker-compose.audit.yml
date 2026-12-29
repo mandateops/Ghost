@@ -1,0 +1,35 @@
+networks:
+  default: {}
+
+services:
+  fake-stripe:
+    image: python@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+    volumes:
+      - ./audit/fake-stripe.py:/app/fake-stripe.py:ro
+    command: ["python3", "/app/fake-stripe.py"]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:12111/health\")' || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    networks: [default]
+
+  ghost:
+    image: ghost@sha256:34646fdc9991ab58ad74b0713bb9c1222d0af35fb656fe138a664658799a8fb1
+    depends_on:
+      fake-stripe:
+        condition: service_healthy
+    volumes:
+      - ./audit/ghost-config.json:/var/lib/ghost/config.development.json:ro
+    environment:
+      NODE_ENV: development
+      WEBHOOK_SECRET: whsec_ghost_audit_synthetic_001
+    ports:
+      - "2368:2368"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e 'fetch(\"http://127.0.0.1:2368/ghost/api/admin/site/\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+    networks: [default]

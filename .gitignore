@@ -238,3 +238,6 @@ yalc.lock
 .github/instructions/nx.instructions.md
 
 .nx/migrate-runs
+
+audit/node_modules/
+audit/runs/
